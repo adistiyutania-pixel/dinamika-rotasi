@@ -1,0 +1,348 @@
+\documentclass[11pt,a4paper]{article}
+
+% ================================================================
+% Paket
+% ================================================================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usepackage{icomma}      % koma sebagai pemisah desimal di mode matematika
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em} % cegah baris melewati margin (nama berkas panjang)
+
+% Label dalam Bahasa Indonesia
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\abstractname}{Abstrak}
+\renewcommand{\refname}{Daftar Pustaka}
+
+% ================================================================
+% Judul dan penulis
+% ================================================================
+\title{\textbf{Analisis Dinamika Rotasi dan Gaya Sentrifugal Tak Seimbang pada Drum Mesin Cuci Bukaan Depan Selama Siklus Pengeringan Putar}}
+\author{%
+Adisti Yutania P (2042261077) \quad dan \quad Balinda Nona D N (2042261106)\\[4pt]
+\small Departemen Teknik Instrumentasi, Fakultas Vokasi\\
+\small Institut Teknologi Sepuluh Nopember (ITS), Surabaya 60111, Indonesia\\
+\small \texttt{2042261077@student.its.ac.id}; \texttt{2042261106@student.its.ac.id}}
+\date{Desember 2026}
+
+\begin{document}
+\maketitle
+
+
+\begin{abstract}
+Getaran struktural berlebih selama siklus pengeringan putar berkecepatan tinggi pada mesin cuci bukaan depan (\textit{front-loading}) terutama disebabkan oleh distribusi cucian basah yang tidak simetris di dalam drum yang berputar. Penelitian ini mengkaji dinamika rotasi transien drum mesin cuci berporos horizontal untuk mengukur pengaruh massa cucian tak seimbang ($m_u$) dan torsi motor ($\tau_0$) terhadap percepatan sudut, transisi kritis penempelan cucian (\textit{pinning}), dan gaya sentrifugal radial puncak. Seluruh parameter model diambil dari sumber terpublikasi, yaitu data inersia mesin cuci pada studi multibodi Nygårds dan Berbyuk serta spesifikasi mesin cuci komersial berkapasitas $7\ \text{kg}$. Model rotasi benda tegar yang memuat torsi motor konstan, redaman viskos linear, dan torsi gravitasi akibat massa eksentrik diintegrasikan secara numerik dengan metode Runge--Kutta orde keempat (RK4) menggunakan Python. Verifikasi terhadap solusi analitik untuk beban simetris ($m_u = 0$) menunjukkan konvergensi orde keempat ($p = 4,004$) dengan galat maksimum $6,91 \times 10^{-11}\ \text{rad/s}$ pada $\Delta t = 0,025\ \text{s}$, sedangkan uji kesetimbangan usaha--energi pada kondisi acuan ($m_u = 0,30\ \text{kg}$, $\tau_0 = 13,95\ \text{N}\cdot\text{m}$) menghasilkan selisih relatif $0,000009\%$. Validasi independen dengan solver adaptif \texttt{ode45} di MATLAB menghasilkan selisih relatif kecepatan sudut di bawah $10^{-7}$ untuk seluruh kasus, dan kecepatan kritis penempelan hasil model ($59,6\ \text{rpm}$) sesuai dengan rentang $60\text{--}80\ \text{rpm}$ yang dilaporkan literatur. Eksperimen parametrik menunjukkan bahwa peningkatan $m_u$ dari $0,10\ \text{kg}$ menjadi $0,50\ \text{kg}$ menaikkan gaya radial secara linear dari $275,07\ \text{N}$ menjadi $1374,56\ \text{N}$, sedangkan peningkatan kecepatan putar target dari $800\ \text{rpm}$ menjadi $1200\ \text{rpm}$ menaikkan gaya sentrifugal secara kuadratik dari $527,82\ \text{N}$ menjadi $1187,95\ \text{N}$. Terakhir, dirancang rantai pengukuran instrumentasi yang menggabungkan takometer efek Hall dan akselerometer MEMS tiga sumbu untuk mendeteksi ambang ketidakseimbangan kritis secara waktu nyata.
+
+\medskip
+\noindent\textbf{Kata kunci:} dinamika rotasi; drum mesin cuci; ketidakseimbangan sentrifugal; integrasi Runge--Kutta; validasi MATLAB; instrumentasi
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Pendahuluan}
+
+Proses pemerasan putar berkecepatan tinggi pada mesin cuci bukaan depan memanfaatkan dinamika rotasi untuk mengeluarkan air dari kain melalui percepatan sentrifugal \cite{Papadopoulos2001}. Saat transisi dari putaran lambat (\textit{tumbling}) ke pengeringan putar berkecepatan tinggi, pakaian basah sering menggumpal di satu sisi drum sebelum seluruh cucian menempel pada dinding drum \cite{Nygards2012}. Massa eksentrik terlokalisasi ini menimbulkan gaya sentrifugal radial berputar yang sebanding dengan kuadrat kecepatan sudut ($F_u = m_u r_u \omega^2$). Gaya tersebut memicu getaran kabinet, mempercepat keausan bantalan, dan dapat membuat mesin bergeser (\textit{walking}) jika ambang ketidakseimbangan terlampaui \cite{Papadopoulos2001,Nygards2012}.
+
+Dari sudut pandang fisika terapan dan teknik instrumentasi, drum mesin cuci bukaan depan merupakan sistem acuan yang ideal untuk menghubungkan mekanika benda tegar dasar (momen inersia, torsi neto, impuls sudut, dan energi kinetik rotasi) \cite{Radhy2026,Halliday2018} dengan pemantauan kondisi berbasis sensor. Tanpa memerlukan formulasi multibodi yang rumit seperti pada \cite{Nygards2012}, model rotasi satu derajat kebebasan dengan poros tetap sudah dapat menangkap perilaku transien saat percepatan putar (\textit{spin-up}) dan riak torsi gravitasi ketika terdapat massa gumpalan eksentrik \cite{Radhy2026}.
+
+Penelitian ini memiliki tiga tujuan: (1) menurunkan dan memverifikasi simulasi numerik Runge--Kutta orde keempat (RK4) yang dapat direproduksi untuk drum mesin cuci bukaan depan yang eksentrik, dengan parameter yang seluruhnya bersumber dari literatur dan spesifikasi produk; (2) mengukur pengaruh terpisah dan terkendali dari massa tak seimbang ($m_u$) dan torsi motor ($\tau_0$) terhadap waktu kritis penempelan ($t_{\text{krit}}$), waktu mantap $95\%$ ($t_{95}$), dan gaya sentrifugal radial ($F_u$); serta (3) merancang rantai instrumentasi yang realistis untuk mengukur kecepatan putar dan getaran radial dalam batas resolusi dan laju pencuplikan Nyquist. Secara khusus, penelitian ini menjawab dua pertanyaan penelitian kuantitatif: (RQ1) bagaimana peningkatan massa gumpalan tak seimbang $m_u \in \{0,10;\ 0,30;\ 0,50\}\ \text{kg}$ mengubah $t_{\text{krit}}$, $t_{95}$, dan gaya sentrifugal radial $F_u$; dan (RQ2) bagaimana torsi motor yang diperlukan untuk mencapai kecepatan putar $800$, $1000$, dan $1200\ \text{rpm}$ ($\tau_0 \in \{11,16;\ 13,95;\ 16,74\}\ \text{N}\cdot\text{m}$) memengaruhi durasi transien percepatan putar dan beban getaran struktural?
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Metode Penelitian}
+
+\subsection{Rumusan Kasus dan Sumber Data}
+
+Kasus yang ditinjau adalah fase pengeringan putar mesin cuci bukaan depan rumah tangga berkapasitas $7\ \text{kg}$ yang dipercepat dari keadaan diam menuju kecepatan putar akhir, dengan satu gumpalan cucian yang tidak terdistribusi merata. Agar hasil simulasi dapat dipertanggungjawabkan, parameter model diambil dari tiga kelompok sumber, tanpa nilai yang ditetapkan secara bebas oleh penulis:
+\begin{enumerate}
+    \item \textbf{Data inersia dan geometri drum} diambil dari model multibodi mesin cuci bukaan depan komersial yang divalidasi eksperimen oleh Nygårds dan Berbyuk \cite{Nygards2012}. Sumber ini memberikan massa drum $6,68\ \text{kg}$ dan momen inersia drum $1,9 \times 10^{5}\ \text{kg}\cdot\text{mm}^2$ terhadap sumbu putarnya, massa sistem tabung $35,6\ \text{kg}$, massa tak seimbang $0,3\ \text{kg}$ (validasi model) dan $0,5\ \text{kg}$ (studi parameter), jari-jari posisi massa tak seimbang $R_u = 252\ \text{mm}$ pada studi penyeimbangan, serta profil percepatan putar dari $0$ ke $1000\ \text{rpm}$ dalam $20\ \text{s}$. Sumber yang sama melaporkan bahwa kain uji standar berupa potongan kain katun $100\ \text{g}$, sehingga $0,10\ \text{kg}$ dipakai sebagai taraf ketidakseimbangan terkecil.
+    \item \textbf{Data beban cucian dan kecepatan putar} diambil dari spesifikasi mesin cuci bukaan depan LG F12B8QDA bermotor \textit{direct drive} \cite{LG2026}, yaitu kapasitas cucian kering $7\ \text{kg}$, kadar air sisa setelah pemerasan (RMC) $53\%$, dan pilihan kecepatan putar $1200/800/400\ \text{rpm}$. Data drum dan data beban berasal dari dua mesin yang berbeda tetapi sekelas, yaitu mesin cuci bukaan depan rumah tangga dengan drum berdiameter sekitar $50\ \text{cm}$; penggabungan ini dicatat sebagai salah satu batas model.
+    \item \textbf{Konstanta fisis dan metode numerik} mengikuti buku acuan fisika \cite{Halliday2018,Radhy2026} dan metode numerik \cite{Chapra2015,Dormand1980,Shampine1997}.
+\end{enumerate}
+
+\subsection{Model Fisis dan Penurunan Persamaan Gerak}
+
+Rakitan yang berputar dimodelkan sebagai drum silinder tegar yang berotasi terhadap sumbu geometris horizontal tetap $O$ di bawah pengaruh torsi penggerak elektromagnetik, hambatan viskos, dan gravitasi, mengikuti kerangka dinamika rotasi pada \cite{Radhy2026,Halliday2018}. Empat asumsi penyederhanaan menentukan batas keberlakuan model:
+\begin{enumerate}
+    \item Poros drum ditopang bantalan tegar tanpa defleksi suspensi lateral, sehingga hanya kinematika rotasi murni terhadap garis sumbu horizontal yang ditinjau.
+    \item Beban cucian basah terdiri atas lapisan tipis terdistribusi merata bermassa $m_c$ yang menempel pada dinding drum (jari-jari $r_c$) ditambah satu gumpalan eksentrik terpusat bermassa $m_u$ pada jarak radial $r_u$ dengan koordinat sudut $\theta(t)$, diukur berlawanan arah jarum jam dari sumbu horizontal. Seperti pada \cite{Nygards2012}, massa tak seimbang dimodelkan sebagai massa titik tambahan.
+    \item Motor memberikan torsi konstan $\tau_0$, sedangkan gesekan bantalan dan hambatan aerodinamis dimodelkan sebagai torsi redaman viskos linear $\tau_{\text{redam}} = b_{\text{ef}}\,\omega$.
+    \item Tidak terjadi slip antara lapisan cucian dan dinding drum berlubang setelah kecepatan sudut melampaui ambang kritis penempelan $\omega_{\text{krit}}$.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.15, >=stealth]
+  % Drum luar dan cincin cucian merata
+  \draw[thick, fill=gray!10] (0,0) circle (2.2cm);
+  \draw[dashed, thick, blue!70!black] (0,0) circle (1.85cm);
+  % Sumbu koordinat
+  \draw[->, thin, gray] (-2.6,0) -- (2.7,0) node[right, black] {$x$ ($\theta=0$)};
+  \draw[->, thin, gray] (0,-2.6) -- (0,2.7) node[above, black] {$y$ ($\theta=\pi/2$)};
+  \filldraw[black] (0,0) circle (1.5pt) node[below left] {$O$};
+  % Gumpalan tak seimbang pada sudut theta = 35 derajat
+  \coordinate (U) at (35:1.85cm);
+  \draw[thick, red!80!black] (0,0) -- (U) node[midway, above left] {$r_u$};
+  \filldraw[red!80!black] (U) circle (4.5pt) node[above right] {$m_u$};
+  % Busur sudut
+  \draw[->] (0.75,0) arc (0:35:0.75cm) node[midway, right] {$\theta(t)$};
+  % Vektor gravitasi pada m_u
+  \draw[->, very thick, orange!85!black] (U) -- ++(0,-1.15) node[below] {$m_u g$};
+  % Torsi motor dan torsi redaman
+  \draw[->, very thick, green!50!black] (115:2.45cm) arc (115:165:2.45cm) node[midway, above left] {$\tau_0$};
+  \draw[->, very thick, purple] (-25:2.45cm) arc (-25:-70:2.45cm) node[midway, below right] {$\tau_{\text{redam}} = b_{\text{ef}}\omega$};
+  % Label jari-jari R
+  \draw[->, thin] (0,0) -- (-145:2.2cm) node[midway, above left] {$R$};
+\end{tikzpicture}
+\caption{Diagram benda bebas dan kinematika drum mesin cuci bukaan depan yang berputar berlawanan arah jarum jam terhadap sumbu horizontal tetap $O$. Ditunjukkan jari-jari drum $R$, jari-jari lapisan cucian merata $r_c$ (garis putus-putus biru), massa tak seimbang eksentrik $m_u$ pada posisi sudut $\theta(t)$, torsi penggerak motor $\tau_0$, torsi redaman viskos $\tau_{\text{redam}}$, dan gaya gravitasi $m_u g$.}
+\label{fig:fbd_drum}
+\end{figure}
+
+Seperti ditunjukkan pada Gambar~\ref{fig:fbd_drum}, dengan superposisi momen inersia benda tegar terhadap sumbu pusat $O$, momen inersia total $I_{\text{tot}}$ dari drum, lapisan cucian merata, dan gumpalan tak seimbang (dianggap massa titik) dinyatakan sebagai \cite{Radhy2026,Halliday2018}:
+\begin{equation}
+    I_{\text{tot}} = I_d + I_c + I_u = I_d + m_c r_c^2 + m_u r_u^2,
+    \label{eq:inertia}
+\end{equation}
+dengan $I_d$ adalah momen inersia drum kosong terhadap sumbu putarnya yang diambil langsung dari data terukur \cite{Nygards2012}, sehingga bentuk drum yang sebenarnya (dinding berlubang, pelat belakang, dan pengangkat) sudah tercakup. Pada posisi sudut $\theta(t)$ yang diukur dari sumbu $+x$ horizontal, komponen tangensial gravitasi yang tegak lurus lengan momen radial $r_u$ adalah $F_{g,\perp} = m_u g \cos\theta(t)$. Komponen ini menghasilkan torsi gravitasi $\tau_{\text{grav}} = -m_u g r_u \cos\theta(t)$ yang melawan gerak naik ($-\pi/2 < \theta < \pi/2$) dan membantu gerak turun ($\pi/2 < \theta < 3\pi/2$). Penerapan hukum II Newton untuk rotasi ($\sum \tau = I_{\text{tot}} \alpha$, dengan $\alpha = d^2\theta/dt^2$) menghasilkan persamaan diferensial biasa (PDB) orde dua nonlinear untuk gerak drum:
+\begin{equation}
+    I_{\text{tot}} \frac{d^2\theta}{dt^2} = \tau_0 - b_{\text{ef}}\frac{d\theta}{dt} - m_u g r_u \cos\theta(t),
+    \label{eq:eom}
+\end{equation}
+dengan $g = 9,81\ \text{m/s}^2$ adalah percepatan gravitasi.
+
+Di titik puncak lintasan melingkar ($\theta = \pi/2$), kesetimbangan gaya radial mensyaratkan gaya normal $N$ dari dinding drum (berarah ke pusat) ditambah gaya gravitasi menyediakan gaya sentripetal ($N + m_u g = m_u \omega^2 r_c$) \cite{Halliday2018}. Cucian tetap menempel tanpa terlepas selama $N \ge 0$, sehingga ambang kritis penempelan diperoleh dari $N = 0 \implies \omega_{\text{krit}}^2 r_c = g$:
+\begin{equation}
+    \omega_{\text{krit}} = \sqrt{\frac{g}{r_c}}, \qquad n_{\text{krit}} = \frac{60\,\omega_{\text{krit}}}{2\pi},
+    \label{eq:omega_crit}
+\end{equation}
+dengan $n_{\text{krit}}$ adalah kecepatan kritis dalam rpm. Setelah menempel, gumpalan tak seimbang mengerjakan gaya sentrifugal radial berputar dengan besar $F_u(t)$ dan sistem menyimpan energi kinetik rotasi $K_{\text{rot}}(t)$ sebesar:
+\begin{equation}
+    F_u(t) = m_u r_u \omega(t)^2, \qquad K_{\text{rot}}(t) = \frac{1}{2} I_{\text{tot}} \omega(t)^2.
+    \label{eq:force_energy}
+\end{equation}
+
+Karena torsi gravitasi bernilai rata-rata nol dalam satu putaran penuh, kecepatan keadaan tunak rata-rata adalah $\omega_{\text{ss}} = \tau_0/b_{\text{ef}}$, dan kecepatan sudut mendekati $\omega_{\text{ss}}$ secara eksponensial dengan konstanta waktu $I_{\text{tot}}/b_{\text{ef}}$. Waktu untuk mencapai $95\%$ kecepatan akhir adalah $t_{95} = (I_{\text{tot}}/b_{\text{ef}})\ln 20$. Hubungan ini dipakai untuk mengkalibrasi dua parameter motor dari dua data sumber \cite{Nygards2012}, yaitu kecepatan target $n_{\text{target}} = 1000\ \text{rpm}$ ($\omega_{\text{target}} = 104,7198\ \text{rad/s}$) yang dicapai dalam $t_{95} = 20\ \text{s}$:
+\begin{equation}
+    b_{\text{ef}} = \frac{I_{\text{tot}} \ln 20}{t_{95}}, \qquad \tau_0 = b_{\text{ef}}\,\omega_{\text{target}}.
+    \label{eq:kalibrasi}
+\end{equation}
+Massa cucian basah dihitung dari kapasitas kering dan kadar air sisa \cite{LG2026}, yaitu $m_c = 7\ \text{kg} \times (1 + 0,53) = 10,71\ \text{kg}$. Nilai ini merupakan massa cucian pada akhir pemerasan, sehingga menjadi batas bawah massa yang berputar selama siklus. Seluruh parameter dan sumbernya dirangkum pada Tabel~\ref{tab:params}.
+
+\begin{table}[H]
+\caption{Parameter sistem drum mesin cuci bukaan depan beserta sumbernya (seluruh nilai dalam satuan SI).}
+\label{tab:params}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} c c c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Parameter} & \textbf{Simbol} & \textbf{Nilai} & \textbf{Satuan} & \textbf{Sumber} \\
+\midrule
+Percepatan gravitasi & $g$ & $9,81$ & $\text{m/s}^2$ & \cite{Halliday2018} \\
+Massa drum & $m_d$ & $6,68$ & $\text{kg}$ & Tabel 4 pada \cite{Nygards2012} \\
+Momen inersia drum terhadap sumbu putar & $I_d$ & $0,19$ & $\text{kg}\cdot\text{m}^2$ & $1,9 \times 10^5\ \text{kg}\cdot\text{mm}^2$, Tabel 4 pada \cite{Nygards2012} \\
+Jari-jari massa tak seimbang & $r_u$ & $0,252$ & $\text{m}$ & $R_u = 252\ \text{mm}$ pada \cite{Nygards2012} \\
+Jari-jari lapisan cucian & $r_c$ & $0,252$ & $\text{m}$ & Lapisan tipis pada dinding drum, $r_c = r_u$ \\
+Kapasitas cucian kering & $m_{\text{kering}}$ & $7,0$ & $\text{kg}$ & \cite{LG2026} \\
+Kadar air sisa (RMC) & --- & $53$ & $\%$ & \cite{LG2026} \\
+Massa cucian basah merata & $m_c$ & $10,71$ & $\text{kg}$ & $m_{\text{kering}}(1 + \text{RMC})$ \\
+Massa tak seimbang acuan & $m_u$ & $0,30$ & $\text{kg}$ & \cite{Nygards2012} \\
+Kecepatan putar target acuan & $n_{\text{target}}$ & $1000$ & $\text{rpm}$ & \cite{Nygards2012} \\
+Waktu percepatan putar ke $1000\ \text{rpm}$ & $t_{95}$ & $20$ & $\text{s}$ & \cite{Nygards2012} \\
+Momen inersia total acuan & $I_{\text{tot}}$ & $0,88918$ & $\text{kg}\cdot\text{m}^2$ & Persamaan~(\ref{eq:inertia}) \\
+Koefisien redaman viskos efektif & $b_{\text{ef}}$ & $0,133187$ & $\text{N}\cdot\text{m}\cdot\text{s/rad}$ & Persamaan~(\ref{eq:kalibrasi}) \\
+Torsi motor acuan & $\tau_0$ & $13,947$ & $\text{N}\cdot\text{m}$ & Persamaan~(\ref{eq:kalibrasi}) \\
+Kecepatan sudut kritis penempelan & $\omega_{\text{krit}}$ & $6,2393$ & $\text{rad/s}$ & Persamaan~(\ref{eq:omega_crit}) ($59,58\ \text{rpm}$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Sebagai pemeriksaan kewajaran, jari-jari $r_u = 0,252\ \text{m}$ (diameter $50,4\ \text{cm}$) berada pada batas atas rentang diameter drum rumah tangga $30\text{--}50\ \text{cm}$ \cite{Nygards2012}, dan bersama volume drum $58\ \text{L}$ \cite{LG2026} memberikan kedalaman drum sekitar $0,29\ \text{m}$, yang wajar untuk mesin cuci bukaan depan.
+
+\subsection{Implementasi Python dan Keterulangan Hasil}
+
+Untuk menyelesaikan Persamaan~(\ref{eq:eom}) secara numerik, PDB orde dua ditulis ulang menjadi sistem ruang keadaan orde satu yang terkopel dengan vektor keadaan $\mathbf{y}(t) = [\theta(t),\, \omega(t)]^\mathsf{T}$, dimulai dari keadaan diam ($\theta(0) = 0\ \text{rad}$, $\omega(0) = 0\ \text{rad/s}$):
+\begin{equation}
+    \frac{d\theta}{dt} = \omega, \qquad
+    \frac{d\omega}{dt} = \frac{\tau_0 - b_{\text{ef}}\omega - m_u g r_u \cos\theta}{I_{\text{tot}}}.
+    \label{eq:state_space}
+\end{equation}
+\begin{sloppypar}
+Persamaan keadaan diintegrasikan pada selang $t \in [0;\ 40]\ \text{s}$ menggunakan metode Runge--Kutta orde keempat (RK4) klasik \cite{Chapra2015} yang diimplementasikan dalam Python 3 (\texttt{washing\_machine\_sim.py}) dengan langkah waktu tetap $\Delta t = 0,002\ \text{s}$ ($20.000$ langkah). Seluruh konstanta fisis, beserta sumbernya, dan larik variasi parameter dipusatkan dalam satu kamus \texttt{CONFIG} di bagian atas skrip, sedangkan besaran turunan ($m_c$, $I_{\text{tot}}$, $b_{\text{ef}}$, dan $\tau_0$) dihitung otomatis dari kamus tersebut. Dengan demikian, hasil bersifat deterministik dan dapat diulang persis oleh siapa pun yang menjalankan skrip yang sama. Saat dijalankan, skrip mencetak hasil verifikasi dan mengekspor berkas \texttt{.dat} (\texttt{convergence\_rk4.dat}, \texttt{baseline\_dynamics.dat}, \texttt{sweep\_unbalance\_mass.dat}, dan \texttt{sweep\_motor\_torque.dat}) yang kemudian divalidasi di MATLAB sebelum digambar menjadi grafik menggunakan Gnuplot (\texttt{plot\_figures.gp}).
+\end{sloppypar}
+
+Alur kerja lengkap terdiri atas tiga tahap berurutan: (1) \textbf{simulasi} dengan Python (\texttt{washing\_machine\_sim.py}) yang menghasilkan data \texttt{.dat}; (2) \textbf{validasi} dengan MATLAB (\texttt{validasi\_matlab.m}) yang menyelesaikan ulang Persamaan~(\ref{eq:state_space}) secara independen dan membandingkannya dengan data Python; dan (3) \textbf{visualisasi} dengan Gnuplot, yang hanya dijalankan setelah seluruh kasus dinyatakan lulus validasi. Skrip MATLAB tidak memakai kode Python sama sekali: persamaan gerak dituliskan ulang dan diselesaikan dengan \texttt{ode45} \cite{Shampine1997}, yaitu metode Runge--Kutta Dormand--Prince orde 5(4) dengan langkah adaptif \cite{Dormand1980}, menggunakan toleransi relatif dan absolut $10^{-11}$. Karena metode dan pengendalian langkahnya berbeda dari RK4 langkah tetap, kecocokan kedua hasil menjadi bukti bahwa data Python bebas dari kesalahan implementasi. Skrip ini kompatibel dengan MATLAB maupun GNU Octave.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Hasil dan Pembahasan}
+
+\subsection{Verifikasi Numerik}
+
+Dua uji verifikasi internal dilakukan di dalam skrip Python sebelum analisis parametrik:
+\begin{enumerate}
+    \item \textbf{Pembanding Analitik dan Orde Konvergensi ($m_u = 0$):} Ketika massa tak seimbang bernilai nol ($m_u = 0$, $I_{\text{sim}} = 0,87013\ \text{kg}\cdot\text{m}^2$), Persamaan~(\ref{eq:eom}) tereduksi menjadi PDB orde satu linear dengan solusi eksak bentuk tertutup:
+    \begin{equation}
+        \omega_{\text{eksak}}(t) = \frac{\tau_0}{b_{\text{ef}}}\left(1 - e^{-(b_{\text{ef}}/I_{\text{sim}})t}\right).
+        \label{eq:exact_sol}
+    \end{equation}
+    Pembagian dua langkah integrasi pada $\Delta t \in \{0,20;\ 0,10;\ 0,05;\ 0,025\}\ \text{s}$ menurunkan galat mutlak maksimum $\|\omega_{\text{RK4}} - \omega_{\text{eksak}}\|_\infty$ dari $2,8923 \times 10^{-7}\ \text{rad/s}$ menjadi $6,9065 \times 10^{-11}\ \text{rad/s}$. Orde konvergensi teramati $p = \log_2(E_{\Delta t}/E_{\Delta t/2}) \approx 4,00\text{--}4,02$ (Tabel~\ref{tab:verification}) sesuai dengan ketelitian teoretis RK4 orde keempat \cite{Chapra2015}.
+
+    \item \textbf{Konsistensi Teorema Usaha--Energi ($m_u = 0,30\ \text{kg}$):} Untuk kondisi acuan eksentrik yang nonlinear ($\Delta t = 0,002\ \text{s}$), usaha mekanik kumulatif oleh torsi luar neto $W_{\text{luar}} = \int_0^{40} \tau_{\text{neto}}(t)\,\omega(t)\,dt = 4850,9389\ \text{J}$ sesuai dengan perubahan energi kinetik rotasi $\Delta K_{\text{rot}} = K_{\text{rot}}(40) - K_{\text{rot}}(0) = 4850,9384\ \text{J}$, dengan selisih relatif hanya $0,000009\%$.
+\end{enumerate}
+
+\begin{table}[H]
+\caption{Verifikasi kuantitatif pemecah RK4 terhadap solusi analitik eksak ($m_u = 0$) dan kekekalan usaha--energi ($m_u = 0,30\ \text{kg}$).}
+\label{tab:verification}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\begin{tabularx}{\textwidth}{CCCC}
+\toprule
+\textbf{Langkah Waktu $\Delta t$ [s]} & \textbf{Galat Maks. [rad/s]} & \textbf{Galat Norma $L_2$ [rad/s]} & \textbf{Orde Teramati $p$} \\
+\midrule
+$0,20000$ & $2,8923 \times 10^{-7}$ & $1,5845 \times 10^{-7}$ & --- \\
+$0,10000$ & $1,7849 \times 10^{-8}$ & $9,7898 \times 10^{-9}$ & $4,018$ \\
+$0,05000$ & $1,1085 \times 10^{-9}$ & $6,0834 \times 10^{-10}$ & $4,009$ \\
+$0,02500$ & $6,9065 \times 10^{-11}$ & $3,7915 \times 10^{-11}$ & $4,004$ \\
+\midrule
+\multicolumn{4}{>{\centering\arraybackslash}p{0.95\textwidth}}{\textit{Uji Usaha--Energi ($\Delta t = 0,002\ \text{s}$, $m_u = 0,30\ \text{kg}$):} $W_{\text{luar}} = 4850,9389\ \text{J}$, $\Delta K_{\text{rot}} = 4850,9384\ \text{J}$, Galat $= 0,000009\%$.} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Validasi Independen dengan MATLAB}
+
+Sebelum data digambar, seluruh tujuh simulasi (satu kondisi acuan dan dua kali tiga variasi parameter) divalidasi menggunakan \texttt{validasi\_matlab.m}. Kriteria kelulusan adalah selisih relatif maksimum kecepatan sudut antara RK4 (Python) dan \texttt{ode45} (MATLAB) di bawah $10^{-6}$. Tabel~\ref{tab:validasi} menunjukkan bahwa seluruh kasus lulus dengan selisih relatif $4,2 \times 10^{-8}$ hingga $6,3 \times 10^{-8}$ untuk variasi kecepatan dan sekitar $4,8 \times 10^{-9}$ untuk variasi massa. Nilai $F_u(40\ \text{s})$, $t_{\text{krit}}$, dan $t_{95}$ yang dihitung ulang oleh MATLAB identik dengan hasil Python hingga digit terakhir yang dilaporkan. Sebagai pemeriksaan tambahan, \texttt{ode45} untuk kasus simetris ($m_u = 0$) memberikan galat maksimum $1,3 \times 10^{-10}\ \text{rad/s}$ terhadap solusi eksak Persamaan~(\ref{eq:exact_sol}).
+
+\begin{table}[H]
+\centering
+\caption{Hasil validasi independen data Python (RK4, $\Delta t = 0,002\ \text{s}$) terhadap MATLAB (\texttt{ode45}, toleransi $10^{-11}$).}
+\label{tab:validasi}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Kasus} & \shortstack{\textbf{Selisih relatif}\\\textbf{maks.\ $\omega$}} & \shortstack{\textbf{$F_u(40\ \text{s})$}\\\textbf{Python [N]}} & \shortstack{\textbf{$F_u(40\ \text{s})$}\\\textbf{MATLAB [N]}} & \textbf{$t_{\text{krit}}$ [s]} & \textbf{$t_{95}$ [s]} & \textbf{Status} \\
+\midrule
+$m_u = 0,10\ \text{kg}$ & $4,80 \times 10^{-9}$ & $275,07$ & $275,07$ & $0,412$ & $19,722$ & Lulus \\
+$m_u = 0,30\ \text{kg}$ (acuan) & $4,82 \times 10^{-9}$ & $824,88$ & $824,88$ & $0,430$ & $20,010$ & Lulus \\
+$m_u = 0,50\ \text{kg}$ & $4,84 \times 10^{-9}$ & $1374,56$ & $1374,56$ & $0,450$ & $20,294$ & Lulus \\
+\midrule
+$n_{\text{target}} = 800\ \text{rpm}$ & $6,26 \times 10^{-8}$ & $527,82$ & $527,82$ & $0,546$ & $20,034$ & Lulus \\
+$n_{\text{target}} = 1000\ \text{rpm}$ & $5,01 \times 10^{-8}$ & $824,88$ & $824,88$ & $0,430$ & $20,010$ & Lulus \\
+$n_{\text{target}} = 1200\ \text{rpm}$ & $4,17 \times 10^{-8}$ & $1187,95$ & $1187,95$ & $0,356$ & $20,018$ & Lulus \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gambar~\ref{fig:validasi} memperlihatkan selisih $\omega_{\text{Python}} - \omega_{\text{MATLAB}}$ pada kondisi acuan. Selisih berfluktuasi acak di sekitar nol dalam rentang $\pm 5,0 \times 10^{-7}\ \text{rad/s}$, setara dengan batas pembulatan enam angka desimal pada berkas \texttt{.dat} ($\pm 5 \times 10^{-7}\ \text{rad/s}$). Pola acak tanpa tren menunjukkan bahwa tidak ada galat sistematis yang terakumulasi; selisih yang tersisa hanyalah akibat pembulatan penyimpanan data, bukan perbedaan fisika atau metode numerik. Variasi kecepatan memiliki selisih relatif sedikit lebih besar karena kolom rpm disimpan dengan empat desimal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig4_validasi_matlab.png}
+\caption{Selisih kecepatan sudut antara simulasi Python (RK4) dan MATLAB (\texttt{ode45}) pada kondisi acuan ($m_u = 0,30\ \text{kg}$, $\tau_0 = 13,95\ \text{N}\cdot\text{m}$). Garis putus-putus merah menandai batas pembulatan data \texttt{.dat}.}
+\label{fig:validasi}
+\end{figure}
+
+\subsection{Batas Validitas Model}
+
+Model divalidasi terhadap data fisis melalui kecepatan kritis penempelan. Persamaan~(\ref{eq:omega_crit}) dengan $r_c = 0,252\ \text{m}$ menghasilkan $n_{\text{krit}} = 59,58\ \text{rpm}$, sesuai dengan rentang $60\text{--}80\ \text{rpm}$ ($1\text{--}1,3\ \text{Hz}$) yang dilaporkan untuk drum berdiameter $30\text{--}50\ \text{cm}$ \cite{Nygards2012}. Nilai model berada di batas bawah rentang tersebut karena drum yang ditinjau berada di batas atas rentang diameter. Selain itu, formulasi benda tegar satu sumbu ini valid untuk memprediksi beban bantalan keadaan tunak dan waktu percepatan putar di atas $\omega_{\text{krit}}$, tetapi memiliki empat batasan: (1) di bawah $59,58\ \text{rpm}$, pakaian terlepas di sekitar $\theta = \pi/2$ dan jatuh bebas (\textit{tumbling}), sehingga $r_c$ dan $r_u$ berubah terhadap waktu, dan sumber yang sama mencatat bahwa cucian baru berhenti berjatuhan sepenuhnya pada kecepatan yang lebih tinggi daripada nilai kritis ini; (2) tabung mesin cuci sebenarnya ditopang pegas dan peredam sehingga memiliki resonansi suspensi pada kecepatan putar rendah, dan studi multibodi melaporkan resonansi kuat dari gerak rumah mesin pada kecepatan putar sekitar $800\ \text{rpm}$ \cite{Nygards2012}, sehingga diperlukan model banyak derajat kebebasan untuk menangkap penguatan simpangan kabinet; (3) massa cucian $m_c$ diambil pada kadar air akhir pemerasan, padahal pada awal pemerasan kadar airnya lebih tinggi, sehingga $I_{\text{tot}}$ sebenarnya lebih besar dan percepatan putar sedikit lebih lambat; dan (4) studi acuan memakai profil kecepatan berupa landai (\textit{ramp}) linear \cite{Nygards2012}, sedangkan model ini memakai torsi konstan yang hanya dikalibrasi agar waktu $t_{95}$ sama dengan durasi landai pada sumber; selain itu, data drum dan data beban diambil dari dua mesin yang sekelas tetapi tidak identik.
+
+\subsection{Dinamika Transien Kondisi Acuan}
+
+Gambar~\ref{fig:baseline} menunjukkan respons percepatan putar acuan untuk $m_u = 0,30\ \text{kg}$ dan $\tau_0 = 13,95\ \text{N}\cdot\text{m}$. Drum melewati kecepatan kritis penempelan cucian $\omega_{\text{krit}} = 6,2393\ \text{rad/s}$ ($59,58\ \text{rpm}$) dengan cepat pada $t_{\text{krit}} = 0,430\ \text{s}$, mencapai $95\%$ dari kecepatan keadaan tunaknya ($950\ \text{rpm}$) pada $t_{95} = 20,010\ \text{s}$, dan bernilai $\omega(40\ \text{s}) = 104,4560\ \text{rad/s}$ ($997,48\ \text{rpm}$, yaitu $99,75\%$ dari nilai tunak). Kecepatan sudut $\omega(t)$ naik dengan selubung yang mendekati eksponensial dengan konstanta waktu $I_{\text{tot}}/b_{\text{ef}} = 6,68\ \text{s}$, sedangkan gaya sentrifugal radial $F_u(t)$ tumbuh secara kuadratik membentuk kurva berbentuk S hingga mencapai $824,88\ \text{N}$ pada $t = 40\ \text{s}$. Daya mekanik poros puncak sebesar $365,13\ \text{W}$ terjadi ketika $\omega = \omega_{\text{ss}}/2$, sesuai dengan $P_{\text{maks}} = \tau_0^2/(4 b_{\text{ef}})$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=11.5cm]{fig1_baseline_dynamics.png}
+\caption{Transien percepatan putar acuan drum bukaan depan ($m_u = 0,30\ \text{kg}$, $\tau_0 = 13,95\ \text{N}\cdot\text{m}$), membandingkan kecepatan sudut $\omega(t)$ (sumbu kiri, garis biru utuh) dan gaya sentrifugal radial tak seimbang $F_u(t)$ (sumbu kanan, garis merah putus-putus).}
+\label{fig:baseline}
+\end{figure}
+
+\subsection{Eksperimen Numerik Parametrik}
+
+Dua eksperimen terkendali satu faktor dijalankan, masing-masing pada tiga taraf yang bersumber dari literatur, dengan seluruh parameter lain dibuat tetap (Tabel~\ref{tab:sweeps}). Variasi pertama mengubah massa tak seimbang $m_u$ pada torsi acuan. Variasi kedua mengubah torsi motor menjadi $\tau_0 = b_{\text{ef}}\,\omega_{\text{target}}$ untuk tiga kecepatan putar target $800$, $1000$, dan $1200\ \text{rpm}$ \cite{LG2026,Nygards2012}. Nilai $n$ dan $F_u$ diambil pada $t = 40\ \text{s}$, ketika kecepatan sudah mencapai $\approx 99,75\%$ dari nilai tunaknya, sehingga dapat dianggap sebagai nilai keadaan tunak.
+
+\begin{table}[H]
+\caption{Ringkasan eksperimen numerik terkendali dengan variasi massa tak seimbang ($m_u$) dan torsi motor ($\tau_0$).}
+\label{tab:sweeps}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\begin{tabularx}{\textwidth}{lCCCCCC}
+\toprule
+\textbf{Kasus Eksperimen} & \textbf{$I_{\text{tot}}$ [$\text{kg}\cdot\text{m}^2$]} & \textbf{$t_{\text{krit}}$ [s]} & \textbf{$t_{95}$ [s]} & \textbf{$n(40\ \text{s})$ [rpm]} & \textbf{$F_u(40\ \text{s})$ [N]} & \textbf{$P_{\text{maks}}$ [W]} \\
+\midrule
+\multicolumn{7}{l}{\textit{Variasi 1: Massa Tak Seimbang $m_u$ (pada $\tau_0 = 13,95\ \text{N}\cdot\text{m}$ tetap)}} \\
+$m_u = 0,10\ \text{kg}$ & $0,87648$ & $0,412$ & $19,722$ & $997,7$ & $275,07$ & $365,1$ \\
+$m_u = 0,30\ \text{kg}$ (Acuan) & $0,88918$ & $0,430$ & $20,010$ & $997,5$ & $824,88$ & $365,1$ \\
+$m_u = 0,50\ \text{kg}$ & $0,90188$ & $0,450$ & $20,294$ & $997,4$ & $1374,56$ & $365,1$ \\
+\midrule
+\multicolumn{7}{l}{\textit{Variasi 2: Torsi Motor $\tau_0$ untuk Kecepatan Target (pada $m_u = 0,30\ \text{kg}$ tetap, $b_{\text{ef}}$ konstan)}} \\
+$\tau_0 = 11,16\ \text{N}\cdot\text{m}$ ($800\ \text{rpm}$) & $0,88918$ & $0,546$ & $20,034$ & $797,9$ & $527,82$ & $233,7$ \\
+$\tau_0 = 13,95\ \text{N}\cdot\text{m}$ ($1000\ \text{rpm}$) & $0,88918$ & $0,430$ & $20,010$ & $997,5$ & $824,88$ & $365,1$ \\
+$\tau_0 = 16,74\ \text{N}\cdot\text{m}$ ($1200\ \text{rpm}$) & $0,88918$ & $0,356$ & $20,018$ & $1197,0$ & $1187,95$ & $525,8$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=11.5cm]{fig2_unbalance_mass.png}
+\caption{Eksperimen Terkendali 1: gaya sentrifugal radial tak seimbang $F_u(t)$ untuk $m_u \in \{0,10;\ 0,30;\ 0,50\}\ \text{kg}$ pada $\tau_0 = 13,95\ \text{N}\cdot\text{m}$ tetap.}
+\label{fig:sweep_mu}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=11.5cm]{fig3_target_rpm.png}
+\caption{Eksperimen Terkendali 2: kecepatan putar drum $n(t)$ dalam rpm untuk torsi motor $\tau_0 \in \{11,16;\ 13,95;\ 16,74\}\ \text{N}\cdot\text{m}$ (target $800$, $1000$, dan $1200\ \text{rpm}$) pada $m_u = 0,30\ \text{kg}$ tetap.}
+\label{fig:sweep_tau}
+\end{figure}
+
+\subsection{Analisis Hukum Penskalaan}
+
+Hasil parametrik pada Gambar~\ref{fig:sweep_mu} dan \ref{fig:sweep_tau} menunjukkan dua sensitivitas fisis yang berbeda:
+\begin{itemize}
+    \item \textbf{Sensitivitas Linear terhadap Massa Tak Seimbang ($F_u \propto m_u$):} Gumpalan tak seimbang menyumbang kurang dari $4\%$ momen inersia total ($I_u = 0,00635\text{--}0,03175\ \text{kg}\cdot\text{m}^2$ dibandingkan $I_d + I_c = 0,87013\ \text{kg}\cdot\text{m}^2$). Akibatnya, kenaikan $m_u$ lima kali lipat (dari $0,10\ \text{kg}$ menjadi $0,50\ \text{kg}$) hanya memperlambat waktu mantap $95\%$ sebesar $0,572\ \text{s}$ ($2,9\%$). Namun, gaya radial keadaan tunak $F_u$ naik sebanding langsung dengan $m_u$, yaitu juga lima kali lipat dari $275,07\ \text{N}$ menjadi $1374,56\ \text{N}$. Nilai terbesar ini hampir delapan kali berat seluruh rakitan yang berputar ($m_d + m_c + m_u = 17,89\ \text{kg}$, berat $\approx 175,5\ \text{N}$).
+    \item \textbf{Sensitivitas Kuadratik terhadap Kecepatan Putar Akhir ($F_u \propto \omega_{\text{ss}}^2$):} Kenaikan torsi motor dari $11,16\ \text{N}\cdot\text{m}$ menjadi $16,74\ \text{N}\cdot\text{m}$ memperpendek waktu kritis penempelan $t_{\text{krit}}$ sebesar $34,8\%$ (dari $0,546\ \text{s}$ menjadi $0,356\ \text{s}$), sehingga memperkecil rentang waktu ketika cucian basah masih berjatuhan tak teratur. Di sisi lain, karena kecepatan akhir sebanding linear dengan torsi ($\omega_{\text{ss}} = \tau_0/b_{\text{ef}}$), gaya sentrifugal keadaan tunak tumbuh secara kuadratik, naik $125,1\%$ dari $527,82\ \text{N}$ pada $797,9\ \text{rpm}$ menjadi $1187,95\ \text{N}$ pada $1197,0\ \text{rpm}$. Rasio ini ($2,25$) tepat sama dengan $(1200/800)^2$. Perlu dicatat bahwa $t_{95}$ hampir tidak berubah ($20,01\text{--}20,03\ \text{s}$) karena konstanta waktu sistem $I_{\text{tot}}/b_{\text{ef}} \approx 6,68\ \text{s}$ tidak bergantung pada $\tau_0$.
+\end{itemize}
+
+\subsection{Kaitan dengan Sistem Instrumentasi}
+
+Untuk menerapkan ambang hasil simulasi ini ke dalam sistem deteksi gangguan tertanam (\textit{embedded}), diusulkan rantai instrumentasi dua sensor (Tabel~\ref{tab:instrumentation}):
+\begin{enumerate}
+    \item \textbf{Rantai Kecepatan Putar ($\omega$):} Sakelar efek Hall unipolar Allegro A3144 \cite{A3144} dipasang diam pada rumah tabung belakang untuk mendeteksi $N_p = 4$ magnet neodimium yang dipasang berjarak $90^\circ$ di sekeliling puli penggerak. Deret pulsa digital ($0\text{--}5\ \text{V}$) diumpankan ke masukan \textit{timer capture} perangkat keras mikrokontroler (resolusi $1\ \mu\text{s}$). Pada $1000\ \text{rpm}$ (frekuensi poros $16,67\ \text{Hz}$, laju pulsa $66,67\ \text{Hz}$), periode pulsa adalah $15.000\ \mu\text{s}$. Resolusi kecepatan per pulsa adalah $\Delta n \approx n \cdot (1\ \mu\text{s} / 15.000\ \mu\text{s}) \approx 0,07\ \text{rpm}$, dan menjadi $\approx 0,017\ \text{rpm}$ jika periode diukur untuk satu putaran penuh (4 pulsa).
+    \item \textbf{Rantai Gaya Tak Seimbang Radial ($F_u$):} Akselerometer MEMS tiga sumbu Analog Devices ADXL345 \cite{ADXL345} (rentang $\pm 16g$, resolusi $13$ bit, faktor skala $3,9\ \text{m}g\text{/LSB}$) dipasang kaku pada rumah bantalan luar untuk mengukur percepatan radial $a_r(t)$ pada dua sumbu yang tegak lurus sumbu putar. Massa tersuspensi total adalah massa tabung $35,6\ \text{kg}$ \cite{Nygards2012} ditambah drum, cucian, dan gumpalan ($53,29\ \text{kg}$). Dengan massa ini, gaya tak seimbang acuan $F_u = 824,88\ \text{N}$ menghasilkan estimasi orde besaran percepatan radial $a_r = F_u / M \approx 15,48\ \text{m/s}^2$ ($1,58g$). Estimasi ini merupakan batas atas karena mengabaikan kekakuan pegas suspensi, namun tetap berada jauh di dalam rentang dinamis $\pm 16g$ tanpa saturasi.
+    \item \textbf{Batas Laju Pencuplikan, Bias, dan Anti-\textit{Aliasing}:} Pada kecepatan putar maksimum $1200\ \text{rpm}$ \cite{LG2026} (frekuensi rotasi fundamental $20\ \text{Hz}$), teorema Nyquist mensyaratkan laju pencuplikan $f_s > 40\ \text{Hz}$. Pengaturan laju data keluaran ADXL345 sebesar $f_s = 400\ \text{Hz}$ (pencuplikan lebih $20\times$) memberikan \textit{bandwidth} $f_s/2 = 200\ \text{Hz}$ \cite{ADXL345} sehingga harmonik struktural hingga orde kesepuluh masih terekam tanpa lipatan spektral (\textit{aliasing}). Offset gravitasi statis $1g$ ($9,81\ \text{m/s}^2$) dihilangkan dengan tapis lolos tinggi berfrekuensi potong $0,5\ \text{Hz}$. Frekuensi potong ini sengaja dipilih di bawah frekuensi putar pada kecepatan plato pengecekan ($100\text{--}150\ \text{rpm} = 1,67\text{--}2,5\ \text{Hz}$) agar sinyal ketidakseimbangan pada tahap tersebut tidak ikut teredam.
+\end{enumerate}
+
+\begin{table}[H]
+\caption{Usulan rantai pengukuran instrumentasi yang menghubungkan variabel fisis dengan perangkat keras sensor, pengondisian sinyal, dan batas operasional.}
+\label{tab:instrumentation}
+\small
+\begin{tabularx}{\textwidth}{*{5}{>{\raggedright\arraybackslash}X}}
+\toprule
+\textbf{Variabel Target} & \textbf{Sensor / Transduser} & \textbf{Pengondisian Sinyal \& DAQ} & \textbf{Resolusi \& Rentang} & \textbf{Batas Operasional} \\
+\midrule
+Kecepatan sudut $\omega(t)$ & Sakelar efek Hall (A3144) + $4$ magnet pada puli & \textit{Schmitt trigger} + \textit{timer capture} mikrokontroler $32$ bit ($1\ \mu\text{s}$) & $\approx 0,07\ \text{rpm}$ per pulsa pada $1000\ \text{rpm}$; $0\text{--}3000\ \text{rpm}$ & Jeda minimal $1$ pulsa saat mulai berputar ($< 60\ \text{rpm}$) \\
+Percepatan radial tak seimbang $a_r(t)$ & Akselerometer MEMS tiga sumbu (ADXL345) & Antarmuka SPI ($f_s = 400\ \text{Hz}$), tapis lolos pita $0,5\text{--}200\ \text{Hz}$ & $3,9\ \text{m}g$ ($0,038\ \text{m/s}^2$); $\pm 16g$ ($\pm 157\ \text{m/s}^2$) & Memerlukan tapis lolos tinggi untuk menghilangkan offset gravitasi $1g$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Kesimpulan}
+
+Simulasi dinamika rotasi drum mesin cuci bukaan depan berbasis Runge--Kutta orde keempat yang dapat direproduksi telah dikembangkan dengan parameter yang seluruhnya bersumber dari data terpublikasi, diverifikasi, divalidasi, dan dihubungkan dengan rantai pengukuran sensor. Pembandingan analitik ($p = 4,004$, galat maksimum $6,91 \times 10^{-11}\ \text{rad/s}$) dan verifikasi kesetimbangan usaha--energi (selisih $0,000009\%$) mengonfirmasi ketelitian numerik model, validasi independen menggunakan \texttt{ode45} di MATLAB menghasilkan selisih relatif di bawah $10^{-7}$ untuk seluruh kasus, dan kecepatan kritis penempelan hasil model ($59,58\ \text{rpm}$) sesuai dengan rentang $60\text{--}80\ \text{rpm}$ pada literatur. Eksperimen parametrik menunjukkan bahwa gaya sentrifugal radial keadaan tunak berbanding lurus dengan massa tak seimbang ($275,07\ \text{N}$ hingga $1374,56\ \text{N}$ untuk $m_u = 0,10\text{--}0,50\ \text{kg}$) dan berbanding kuadratik dengan kecepatan putar akhir ($527,82\ \text{N}$ hingga $1187,95\ \text{N}$ untuk $800\text{--}1200\ \text{rpm}$). Untuk pengendalian peralatan secara praktis, perangkat lunak tertanam sebaiknya mengevaluasi percepatan radial ADXL345 pada kecepatan plato antara ($\approx 100\text{--}150\ \text{rpm}$, di atas rentang kecepatan penempelan $60\text{--}80\ \text{rpm}$) dan membatalkan kenaikan kecepatan menuju $1000\ \text{rpm}$ apabila estimasi $m_u$ melebihi $0,30\ \text{kg}$ (setara $F_u > 829\ \text{N}$ pada $1000\ \text{rpm}$).
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}
